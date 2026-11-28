@@ -15,18 +15,22 @@ service cloud.firestore {
     }
 
     // Admin status is granted ONLY by an admins/{uid} doc with isAdmin == true.
-    // No hardcoded admin emails.
+    // Regular Admins need verified email; Owners (including legacy bootstrap
+    // Owners) additionally need an MFA-authenticated session, as in requireAdmin.
     function isAdmin() {
-      return hasMfa()
+      return verifiedUser()
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isAdmin == true;
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isAdmin == true
+        && ((get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', 'admin') != 'owner'
+            && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('bootstrap', false) != true)
+          || hasMfa());
     }
 
     // The original bootstrap administrator is treated as Owner during migration.
     function isOwner() {
       return isAdmin()
-        && (get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'owner'
-          || get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.bootstrap == true);
+        && (get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', 'admin') == 'owner'
+          || get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('bootstrap', false) == true);
     }
 
     function isDepartmentAdmin(departmentId) {

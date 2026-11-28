@@ -239,9 +239,9 @@ const AdminDashboard: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const unsubTasks = subscribeTasks(setTasks);
-    const unsubVols = subscribeVolunteers(setVolunteers);
-    const unsubEvents = subscribeEvents(setEvents);
+    const unsubTasks = subscribeTasks(setTasks, 26, 4, (error) => setError(`Tasks could not be loaded: ${error.message}`));
+    const unsubVols = subscribeVolunteers(setVolunteers, (error) => setError(`Volunteer directory could not be loaded: ${error.message}`));
+    const unsubEvents = subscribeEvents(setEvents, (error) => setError(`Events could not be loaded: ${error.message}`));
     const unsubTrash = subscribeDeletedTasks(setDeletedTasks);
     const unsubRecordTrash = subscribeDeletedRecords(setDeletedRecords);
     const unsubWhatsappSettings = subscribeWhatsAppNotificationSettings(setWhatsappSettings);

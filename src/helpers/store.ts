@@ -188,11 +188,11 @@ export async function updateEventCalendarFields(
   await updateDoc(doc(db, 'events', eventId), payload);
 }
 
-export function subscribeEvents(cb: (e: TempleEvent[]) => void) {
+export function subscribeEvents(cb: (e: TempleEvent[]) => void, onError?: (error: Error) => void) {
   const q = query(collection(db, 'events'), orderBy('createdAt', 'desc'));
   return onSnapshot(q, (snap) => {
     cb(snap.docs.filter((d) => d.data().deleted !== true).map((d) => normalizeEvent(d.id, d.data())));
-  });
+  }, onError);
 }
 
 export async function getEvents(): Promise<TempleEvent[]> {
@@ -209,10 +209,10 @@ export async function getVolunteers(): Promise<VolunteerProfile[]> {
   return snap.docs.filter((d) => d.data().deleted !== true).map((d) => normalizeVolunteer(d.id, d.data()));
 }
 
-export function subscribeVolunteers(cb: (v: VolunteerProfile[]) => void) {
+export function subscribeVolunteers(cb: (v: VolunteerProfile[]) => void, onError?: (error: Error) => void) {
   return onSnapshot(collection(db, 'volunteers'), (snap) => {
     cb(snap.docs.filter((d) => d.data().deleted !== true).map((d) => normalizeVolunteer(d.id, d.data())));
-  });
+  }, onError);
 }
 
 export async function getVolunteer(uid: string): Promise<VolunteerProfile | null> {
@@ -523,7 +523,8 @@ export async function deleteVolunteerAccount(uid: string): Promise<void> {
 export function subscribeTasks(
   cb: (t: VolunteerTask[]) => void,
   aheadWeeks = 26,
-  backWeeks = 4
+  backWeeks = 4,
+  onError?: (error: Error) => void
 ) {
   const from = Timestamp.fromDate(new Date(Date.now() - backWeeks * 7 * 86400_000));
   const to = Timestamp.fromDate(new Date(Date.now() + aheadWeeks * 7 * 86400_000));
@@ -535,7 +536,7 @@ export function subscribeTasks(
   );
   return onSnapshot(q, (snap) => {
     cb(snap.docs.filter((d) => d.data().deleted !== true).map((d) => normalizeTask(d.id, d.data())));
-  });
+  }, onError);
 }
 
 export function subscribeDeletedTasks(cb: (tasks: VolunteerTask[]) => void) {
