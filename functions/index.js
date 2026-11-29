@@ -39,6 +39,8 @@ const QUICKBOOKS_ENVIRONMENT = 'production';
 const onCall = (options, handler) => firebaseOnCall({ ...options, enforceAppCheck: true }, handler);
 
 const RATE_LIMITS = {
+  serviceRead: { limit: 150, windowSeconds: 15 * 60 },
+  serviceSignup: { limit: 60, windowSeconds: 15 * 60 },
   auth: { limit: 8, windowSeconds: 15 * 60 },
   feedback: { limit: 5, windowSeconds: 60 * 60 },
   invite: { limit: 8, windowSeconds: 60 * 60 },
@@ -67,6 +69,10 @@ async function enforceRateLimit(request, category) {
     }, { merge: true });
   });
 }
+
+const weeklyServices = require('./weeklyServices').createHandlers({ db, admin, HttpsError, enforceRateLimit });
+exports.getWeeklyService = onCall({ region: 'us-central1', maxInstances: 4 }, weeklyServices.get);
+exports.signupWeeklyService = onCall({ region: 'us-central1', maxInstances: 4 }, weeklyServices.signup);
 
 const DEFAULT_DEPARTMENTS = [
   ['facilities', 'Facilities', 'Building, grounds, technology, safety, and property support.'],

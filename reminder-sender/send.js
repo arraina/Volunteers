@@ -336,7 +336,8 @@ async function topUpSeries(db, tasksSnap, now, stoppedSeries) {
 
   for (const [seriesId, { start: latestStart, data: t }] of latestBySeries) {
     if (t.status === 'cancelled' || stoppedSeries.has(seriesId)) continue;
-    let cursor = advance(latestStart, t.recurrence);
+    const nextOccurrence = date => t.serviceGroupId ? require('./service-time').nextServiceWeek(date) : advance(date, t.recurrence);
+    let cursor = nextOccurrence(latestStart);
     const durationMs = t.endDateTime
       ? toDate(t.endDateTime).getTime() - latestStart.getTime()
       : 0;
@@ -357,6 +358,7 @@ async function topUpSeries(db, tasksSnap, now, stoppedSeries) {
           skillsNeeded: Array.isArray(t.skillsNeeded) ? t.skillsNeeded : [],
           volunteersNeeded: t.volunteersNeeded || 1,
           assignedVolunteers: [],
+          ...(t.serviceGroupId ? { serviceGroupId: t.serviceGroupId, serviceSubtaskKey: t.serviceSubtaskKey, serviceAssignments: {}, serviceSlotLabels: t.serviceSlotLabels || [] } : {}),
           openForSignup: true,
           status: 'open',
           recurrence: t.recurrence,
@@ -370,7 +372,7 @@ async function topUpSeries(db, tasksSnap, now, stoppedSeries) {
         });
         created += 1;
       }
-      cursor = advance(cursor, t.recurrence);
+      cursor = nextOccurrence(cursor);
     }
   }
   return created;

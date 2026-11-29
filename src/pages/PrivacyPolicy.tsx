@@ -8,7 +8,7 @@ const PrivacyPolicy: React.FC = () => (
       <header className="privacy-header">
         <p className="privacy-eyebrow">ISKCON Parsippany Community Hub</p>
         <h1>Community Hub Privacy Policy</h1>
-        <p>Effective October 16, 2026</p>
+        <p>Effective November 28, 2026</p>
       </header>
 
       <p>
@@ -37,6 +37,16 @@ const PrivacyPolicy: React.FC = () => (
         <li>Record volunteer service, improve planning, troubleshoot delivery, secure the Application, and maintain an audit history.</li>
         <li>Prepare operational and application-value reports for authorized temple leadership.</li>
       </ul>
+
+      <h2>Phone-only service signup</h2>
+      <p>
+        Shared weekly-service signup pages allow phone verification by SMS without an
+        email address. Google processes the phone number for authentication and abuse
+        prevention. A volunteer&apos;s name and selected service slots are visible to
+        anyone with the shared signup link; their phone number and email address are
+        not included in that public roster. Verified volunteers can change only their
+        own signups. WhatsApp reminder consent is separate from SMS verification.
+      </p>
 
       <h2>WhatsApp communications</h2>
       <p>

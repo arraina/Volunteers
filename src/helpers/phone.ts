@@ -3,7 +3,8 @@ const E164_PATTERN = /^\+[1-9]\d{7,14}$/;
 /**
  * Normalize common US formatting and validate international E.164 structure.
  * This validates and stores a consistent phone format. Successful reminder
- * delivery is the practical reachability check because SMS Auth is not used.
+ * delivery is a reachability check; weekly-service signup separately verifies
+ * phone ownership through SMS Authentication.
  */
 export function normalizePhoneNumber(value: string, required = false): string {
   const input = value.trim();

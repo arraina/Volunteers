@@ -10,6 +10,7 @@ import TermsOfUse from './pages/TermsOfUse';
 import ClaimPortalInvite from './pages/ClaimPortalInvite';
 import ClaimLinkSent from './pages/ClaimLinkSent';
 import SharedTask from './pages/SharedTask';
+import WeeklyServiceSignup from './pages/WeeklyServiceSignup';
 import SharedFundraisingDashboard from './pages/SharedFundraisingDashboard';
 import FundraisingDepartmentPage from './pages/FundraisingDepartmentPage';
 import GovindasAdminPage from './pages/GovindasAdminPage';
@@ -95,6 +96,7 @@ function App() {
       <Router basename={routerBasename}>
         <Routes>
           <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/service/sunday-deity-services" element={<WeeklyServiceSignup />} />
           <Route path="/terms" element={<TermsOfUse />} />
           <Route path="/claim" element={<ClaimPortalInvite />} />
           <Route path="/claim-link-sent" element={<ClaimLinkSent />} />

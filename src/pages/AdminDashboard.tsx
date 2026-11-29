@@ -322,6 +322,7 @@ const AdminDashboard: React.FC = () => {
             <button className={tab === 'tasks' && taskWorkspaceView === 'browse' ? 'active' : ''} onClick={(event) => chooseTaskView('browse', event)}>Browse &amp; Sign Up</button>
             <button className={tab === 'tasks' && taskWorkspaceView === 'assigned' ? 'active' : ''} onClick={(event) => chooseTaskView('assigned', event)}>My Assignments</button>
             <button className={tab === 'tasks' && taskWorkspaceView === 'manage' ? 'active' : ''} onClick={(event) => chooseTaskView('manage', event)}>Create &amp; Manage</button>
+            <button onClick={() => navigate('/service/sunday-deity-services')}>Weekly deity-service signup</button>
             <button className={tab === 'ai' ? 'active' : ''} onClick={(event) => chooseTab('ai', event)}>Create with AI</button>
           </div>
         </details>
