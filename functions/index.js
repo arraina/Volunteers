@@ -14,6 +14,11 @@ const {
 
 admin.initializeApp();
 const db = admin.firestore();
+const { beforeSmsSent } = require('firebase-functions/v2/identity');
+exports.limitVerificationSms = beforeSmsSent({ region: 'us-central1', maxInstances: 4 },
+  require('./smsDailyLimit').createSmsDailyLimit({
+    db, serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  }));
 const whatsappWebhookVerifyToken = defineSecret('WHATSAPP_WEBHOOK_VERIFY_TOKEN');
 const whatsappAccessToken = defineSecret('WHATSAPP_ACCESS_TOKEN');
 const whatsappAppSecret = defineSecret('WHATSAPP_APP_SECRET');
