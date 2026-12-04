@@ -217,6 +217,8 @@ service cloud.firestore {
 
     // Server-only abuse counters, access-review reminders, and security events.
     match /securityRateLimits/{documentId} { allow read, write: if false; }
+    match /smsDailyUsage/{day} { allow read: if isAdmin(); allow write: if false; }
+    match /smsAuditLogs/{auditId} { allow read: if isOwner(); allow write: if false; }
     match /securityAccessReviews/{documentId} { allow read: if isOwner(); allow write: if false; }
     match /securityEvents/{documentId} { allow read: if isOwner(); allow write: if false; }
 

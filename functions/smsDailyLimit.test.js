@@ -47,3 +47,37 @@ test('corrupt counters block, and storage failure rejects rather than allowing S
   const send = createSmsDailyLimit({ db: { doc: () => 'ref', runTransaction: async () => { throw new Error('offline'); } } });
   await assert.rejects(send(), /offline/);
 });
+
+test('audit records recipient, purpose and cap decision, not secrets or confirmed delivery', async () => {
+  const f = fixture();
+  await f.send({ additionalUserInfo: { phoneNumber: '+12015550123' }, smsType: 'SIGN_IN_OR_SIGN_UP',
+    data: { uid: 'auth-123' }, credential: { secret: 'never-store' }, code: '123456' });
+  const audit = [...f.records.entries()].find(([key]) => key.startsWith('smsAuditLogs/'))[1];
+  assert.equal(audit.recipient, '+12015550123');
+  assert.equal(audit.authUserId, 'auth-123');
+  assert.equal(audit.smsType, 'SIGN_IN_OR_SIGN_UP');
+  assert.equal(audit.capDecision, 'allowed');
+  assert.equal(audit.deliveryStatus, 'unknown');
+  assert.equal(audit.verificationStatus, 'unknown');
+  assert.equal(audit.estimatedCostUsd, 0.01);
+  assert.equal(JSON.stringify(audit).includes('never-store'), false);
+  assert.equal(JSON.stringify(audit).includes('123456'), false);
+  const summary = f.records.get('smsDailyUsage/2026-12-02');
+  assert.equal(summary.allowedAttempts, 1);
+  assert.equal(JSON.stringify(summary).includes('+12015550123'), false);
+});
+
+test('blocked requests add no SMS cost and unpriced destinations remain explicit', async () => {
+  const f = fixture();
+  await f.send({ additionalUserInfo: { phoneNumber: '+919876543210' } });
+  await Promise.all(Array.from({ length: 20 }, () => f.send({ additionalUserInfo: { phoneNumber: '+12015550123' } })));
+  const summary = f.records.get('smsDailyUsage/2026-12-02');
+  assert.equal(summary.allowedAttempts, 20);
+  assert.equal(summary.blockedAttempts, 1);
+  assert.equal(summary.unpricedAttempts, 1);
+  assert.equal(summary.estimatedCostUsd, 0.19);
+  const audits = [...f.records.entries()].filter(([key]) => key.startsWith('smsAuditLogs/')).map(([, value]) => value);
+  assert.equal(audits.length, 21);
+  assert.equal(audits.find(a => a.capDecision === 'blocked').estimatedCostUsd, 0);
+  assert.equal(audits.find(a => a.recipient.startsWith('+91')).estimatedCostUsd, null);
+});

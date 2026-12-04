@@ -13,6 +13,8 @@ import { deleteApp, initializeApp } from 'firebase/app';
 import { auth, firebaseConfig } from '../config/firebase';
 import { useAuth } from '../helpers/useAuth';
 import TaskShareControls from '../components/TaskShareControls';
+import SmsAuditPanel from '../components/SmsAuditPanel';
+import { getSmsDailyUsage, SmsDailyUsage, SMS_COST_NOTE } from '../helpers/smsUsage';
 import { getTask } from '../helpers/store';
 import {
   NotificationChannel,
@@ -404,7 +406,7 @@ const AdminDashboard: React.FC = () => {
         {tab === 'history' && isOwner && <HistoryTab tasks={tasks} volunteers={volunteers} events={events} setError={setError} />}
         {tab === 'reports' && isOwner && <ReportsTab volunteers={volunteers} tasks={tasks} events={events} />}
         {tab === 'fundraising' && <FundraisingDashboard events={events} uid={user?.uid} isOwner={isOwner} setError={setError} />}
-        {tab === 'costs' && <CostTab events={events} uid={user?.uid} isOwner={isOwner} whatsappSettings={whatsappSettings} />}
+        {tab === 'costs' && <CostTab events={events} volunteers={volunteers} uid={user?.uid} isOwner={isOwner} whatsappSettings={whatsappSettings} />}
         {tab === 'trash' && <TrashTab tasks={deletedTasks} records={deletedRecords} isOwner={isOwner} setError={setError} />}
         {tab === 'admins' && isOwner && <AdminManagementTab ownerUid={user?.uid || ''} volunteers={volunteers} setError={setError} />}
         {tab === 'audit' && isOwner && <AuditTab />}
@@ -2476,8 +2478,9 @@ const COST_CATEGORIES: { value: CostCategory; label: string }[] = [
 const categoryLabel = (value: string) => COST_CATEGORIES.find((item) => item.value === value)?.label || value;
 type DisplayCost = CostEntry & { automatic?: boolean };
 
-const CostTab: React.FC<{ events: TempleEvent[]; uid?: string; isOwner: boolean; whatsappSettings: WhatsAppNotificationSettings }> = ({ events, uid, isOwner, whatsappSettings }) => {
+const CostTab: React.FC<{ events: TempleEvent[]; volunteers: VolunteerProfile[]; uid?: string; isOwner: boolean; whatsappSettings: WhatsAppNotificationSettings }> = ({ events, volunteers, uid, isOwner, whatsappSettings }) => {
   const [messages, setMessages] = useState<SentMessage[]>([]);
+  const [smsUsage, setSmsUsage] = useState<SmsDailyUsage[]>([]);
   const [entries, setEntries] = useState<CostEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -2489,6 +2492,7 @@ const CostTab: React.FC<{ events: TempleEvent[]; uid?: string; isOwner: boolean;
 
   useEffect(() => {
     const unsubscribe = subscribeCostEntries(setEntries);
+    getSmsDailyUsage().then(setSmsUsage).catch(error => setLoadError(`SMS costs could not be loaded: ${error.message}`));
     getSentMessages(10_000)
       .then(setMessages)
       .catch((error) => setLoadError(error instanceof Error ? error.message : 'Could not load costs.'))
@@ -2496,13 +2500,18 @@ const CostTab: React.FC<{ events: TempleEvent[]; uid?: string; isOwner: boolean;
     return unsubscribe;
   }, []);
 
-  const costs = useMemo<DisplayCost[]>(() => [...entries, ...messages
+  const costs = useMemo<DisplayCost[]>(() => [...entries, ...smsUsage.filter(day => day.allowedAttempts > 0).map(day => ({
+    id: `sms-${day.id}`, category: 'sms' as CostCategory, description: `SMS verification: ${day.allowedAttempts} allowed attempts (${day.day} ET)`,
+    amountUsd: day.estimatedCostUsd, incurredAt: new Date(`${day.day}T12:00:00`), vendor: 'Google / Firebase',
+    status: 'estimated' as const, recurring: false, source: 'imported' as const, automatic: true,
+    notes: `${SMS_COST_NOTE} ${day.unpricedAttempts} unpriced attempts excluded; ${day.blockedAttempts} cap-blocked requests excluded.`,
+  })), ...messages
     .filter((message) => message.channel === 'whatsapp' && !['failed', 'skipped'].includes(message.status))
     .map((message) => ({ id: `message-${message.id}`, category: 'whatsapp' as CostCategory,
       description: 'WhatsApp reminder', amountUsd: message.estimatedCostUsd ?? NORTH_AMERICA_UTILITY_RATE_USD,
       incurredAt: message.sentAt, vendor: 'Meta', status: 'estimated' as const, recurring: false,
       source: 'imported' as const, automatic: true }))]
-    .sort((a, b) => b.incurredAt.getTime() - a.incurredAt.getTime()), [entries, messages]);
+    .sort((a, b) => b.incurredAt.getTime() - a.incurredAt.getTime()), [entries, messages, smsUsage]);
 
   const filtered = useMemo(() => {
     const start = new Date();
@@ -2542,9 +2551,9 @@ const CostTab: React.FC<{ events: TempleEvent[]; uid?: string; isOwner: boolean;
   };
   const exportCsv = () => {
     const quote = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const lines = ['Date/time,Category,Description,Vendor,Event,Status,Source,Amount USD', ...filtered.map((item) =>
+    const lines = ['Date/time,Category,Description,Vendor,Event,Status,Source,Amount USD,Notes', ...filtered.map((item) =>
       [item.incurredAt.toISOString(), categoryLabel(item.category), item.description, item.vendor,
-        events.find((event) => event.id === item.eventId)?.name || '', item.status, item.source, item.amountUsd.toFixed(4)].map(quote).join(','))];
+        events.find((event) => event.id === item.eventId)?.name || '', item.status, item.source, item.amountUsd.toFixed(4), item.notes || ''].map(quote).join(','))];
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     link.download = 'operating-costs.csv';
@@ -2576,6 +2585,8 @@ const CostTab: React.FC<{ events: TempleEvent[]; uid?: string; isOwner: boolean;
       <button className="secondary-btn" disabled={filtered.length === 0} onClick={exportCsv}>Export filtered CSV</button>
     </div>
     {loadError && <div className="error-message">{loadError}</div>}
+    <section className="panel"><h2>SMS verification usage</h2><p className="muted small">Daily cap: 20 requests, reset at midnight Eastern. {SMS_COST_NOTE} Historical pre-audit attempts cannot be reconstructed. Up to 2,000 daily summaries are loaded.</p><p>{smsUsage.reduce((sum, day) => sum + day.allowedAttempts, 0)} allowed attempts · {smsUsage.reduce((sum, day) => sum + day.blockedAttempts, 0)} blocked attempts · {smsUsage.reduce((sum, day) => sum + day.unpricedAttempts, 0)} unpriced attempts (loaded history).</p></section>
+    {isOwner && <SmsAuditPanel volunteers={volunteers} />}
     <section className={`panel whatsapp-control ${whatsappSettings.paused ? 'is-paused' : ''}`}>
       <div><h2>WhatsApp sending control</h2>
         <p className="muted small">Status: <strong>{whatsappSettings.paused ? 'PAUSED' : 'ACTIVE'}</strong>. Applies to scheduled reminders and WhatsApp announcements. Hard limit: 100 successfully accepted WhatsApp messages per Eastern Time day.</p>

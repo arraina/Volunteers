@@ -8,7 +8,7 @@ const PrivacyPolicy: React.FC = () => (
       <header className="privacy-header">
         <p className="privacy-eyebrow">ISKCON Parsippany Community Hub</p>
         <h1>Community Hub Privacy Policy</h1>
-        <p>Effective November 28, 2026</p>
+        <p>Effective December 2, 2026</p>
       </header>
 
       <p>
@@ -46,6 +46,14 @@ const PrivacyPolicy: React.FC = () => (
         anyone with the shared signup link; their phone number and email address are
         not included in that public roster. Verified volunteers can change only their
         own signups. WhatsApp reminder consent is separate from SMS verification.
+      </p>
+      <p>
+        For SMS security and cost auditing, we record the recipient phone number,
+        request time, verification purpose, daily-cap decision, estimated cost,
+        and an authentication account identifier when provided by Firebase.
+        Recipient audit records are available only to Owners; administrators can
+        view daily totals without phone numbers. We do not store SMS codes.
+        An allowed request does not confirm delivery or successful verification.
       </p>
 
       <h2>WhatsApp communications</h2>

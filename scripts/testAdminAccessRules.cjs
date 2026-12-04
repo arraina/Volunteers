@@ -35,6 +35,10 @@ const auth = require('../node_modules/firebase-tools/lib/auth');
       ['permanently delete task (Owner only)', 'delete', 'tasks/example-task', fixture.owner],
       ['grant admin access (Owner only)', 'create', 'admins/another-person', fixture.owner],
       ['read tasks', 'get', 'tasks/example-task', !fixture.signedOut && fixture.verified !== false],
+      ['read SMS recipient audit (Owner only)', 'get', 'smsAuditLogs/example', fixture.owner],
+      ['read anonymized SMS usage', 'get', 'smsDailyUsage/2026-12-02', fixture.admin],
+      ['cannot forge SMS audit', 'create', 'smsAuditLogs/example', false],
+      ['cannot change SMS usage', 'update', 'smsDailyUsage/2026-12-02', false],
     ];
     for (const [label, method, subpath, allowed] of operations) {
       labels.push(`${fixture.name}: ${label}`);
