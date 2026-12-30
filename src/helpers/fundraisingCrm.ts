@@ -4,6 +4,7 @@ import { allocateReconciliationCode } from './reconciliationCodes';
 import { functions } from '../config/firebase';
 import { httpsCallable } from 'firebase/functions';
 import { firestoreTimestampToDate } from './types';
+import { preservePledgePaymentState } from './pledgeBalance';
 
 export type DonorStatus = 'active' | 'prospect' | 'inactive';
 // Change only the date, preserving financial fields and attributing the correction.
@@ -325,7 +326,11 @@ export async function saveFundraisingPledge(pledge: Omit<FundraisingPledge, 'id'
     notes: pledge.notes.trim(),
     updatedAt: serverTimestamp(), updatedBy: uid || null,
   };
-  if (pledge.id) return updateDoc(ref, payload);
+  if (pledge.id) return runTransaction(db, async transaction => {
+    const latest = await transaction.get(ref);
+    if (!latest.exists()) throw new Error('This pledge no longer exists. Refresh and try again.');
+    transaction.update(ref, { ...payload, ...preservePledgePaymentState(latest.data(), payload) });
+  });
   return runTransaction(db, async transaction => {
     const existing = await transaction.get(ref);
     if (existing.exists()) throw new Error('This event pledge has already been saved. Refresh and open its existing record.');

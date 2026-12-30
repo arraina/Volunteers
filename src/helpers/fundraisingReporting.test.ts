@@ -37,11 +37,13 @@ test('includes event and non-event records without duplicating linked receipts o
   expect(fundingActivityTotals(report.activities.filter(item => item.date.startsWith('2026-10')))).toEqual({ donations: 0, loans: 0, pledgePayments: 20, returns: 30, pledged: 0, received: 20, net: -10 });
 });
 
-test('preserves unknown pledge balances and includes actual receipts on cancelled pledges', () => {
+test('keeps source uncertainty explicit without hiding recorded amounts, including receipts on cancelled pledges', () => {
   const pledges = [{ id: 'unknown', status: 'active', pledgedAmount: 100, paidAmount: 0, openBalanceKnown: false, pledgeDate: null }, { id: 'cancelled', status: 'cancelled', donorFirstName: 'Donor' }] as unknown as FundraisingPledge[];
   const payments = [{ id: 'payment', pledgeId: 'cancelled', amount: 5, receivedAt: new Date('2026-10-01T12:00:00Z') }] as FundraisingPledgePayment[];
   const report = buildFundingReport([], pledges, payments, [], []);
-  expect(report.records[0].remaining).toBeNull();
+  expect(report.records[0].received).toBe(0);
+  expect(report.records[0].remaining).toBe(100);
+  expect(report.records[0].source).toContain('Imported opening balance not supplied');
   expect(report.records).toHaveLength(1);
   expect(fundingActivityTotals(report.activities).received).toBe(5);
   expect(report.activities.find(item => item.type === 'Pledge committed')?.date).toBe('');

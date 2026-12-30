@@ -2,6 +2,7 @@ import type { CampaignSummary, FundraisingPledge, FundraisingPledgePayment } fro
 import type { FundraisingReceipt } from './fundraisingReceipts';
 import type { TempleEvent } from './types';
 import { toEasternDateTimeInput } from './taskDateTime';
+import { pledgeBalance } from './pledgeBalance';
 export interface FundingActivity { id: string; date: string; type: 'Donation received' | 'Loan received' | 'Pledge committed' | 'Pledge payment received' | 'Loan returned'; name: string; eventId: string; amount: number; reference: string; source: string; }
 export interface FundingRecord { id: string; type: 'Donation' | 'Loan' | 'Pledge'; name: string; eventId: string; date: string; amount: number; received: number | null; returned: number | null; remaining: number | null; source: string; }
 const day = (date: Date | null | undefined) => date && Number.isFinite(date.getTime()) ? toEasternDateTimeInput(date).slice(0, 10) : '';
@@ -27,7 +28,8 @@ export function buildFundingReport(receipts: FundraisingReceipt[], pledges: Fund
   pledges.filter(pledge => pledge.status !== 'cancelled').forEach(pledge => {
     const name = `${pledge.donorFirstName} ${pledge.donorLastName}`.trim();
     const date = day(pledge.pledgeDate);
-    records.push({ id: pledge.id, type: 'Pledge', name, eventId: pledge.eventId, date, amount: pledge.pledgedAmount, received: pledge.openBalanceKnown ? pledge.paidAmount : null, returned: 0, remaining: pledge.openBalanceKnown ? Math.max(0, cents(pledge.pledgedAmount - pledge.paidAmount)) : null, source: pledge.id.startsWith('dashboard:') ? 'Dashboard commitment' : 'Tracked pledge' });
+    const balance = pledgeBalance(pledge);
+    records.push({ id: pledge.id, type: 'Pledge', name, eventId: pledge.eventId, date, amount: pledge.pledgedAmount, received: balance.paid, returned: 0, remaining: balance.remaining, source: (pledge.id.startsWith('dashboard:') ? 'Dashboard commitment' : 'Tracked pledge') + (balance.sourceNote ? ' · Imported opening balance not supplied; based on Hub paid total' : '') });
     activities.push({ id: pledge.id, date, type: 'Pledge committed', name, eventId: pledge.eventId, amount: pledge.pledgedAmount, reference: '', source: pledge.id.startsWith('dashboard:') ? 'Event dashboard commitment' : 'Tracked pledge' });
   });
   // Actual receipts remain financial activity even if the commitment is cancelled.
