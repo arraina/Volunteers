@@ -3,6 +3,7 @@ import { CampaignSummary, FundraisingDonor } from '../helpers/fundraisingCrm';
 import { TempleEvent } from '../helpers/types';
 import { cancelLoan, blankReceipt, FundraisingReceipt, LoanRepayment, saveLoanRepayment, saveReceipt, subscribeReceipts } from '../helpers/fundraisingReceipts';
 import { toEasternDateTimeInput } from '../helpers/taskDateTime';
+import { monthDateRange } from '../helpers/pledgePaymentPeriod';
 import { FundraisingRecordAudit } from './FundraisingAuditHistory';
 import { compareOptionalDates, FundraisingLastUpdatedMap, recordLastUpdated, subscribeFundraisingLastUpdated } from '../helpers/fundraisingLastUpdated';
 const money = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
@@ -12,9 +13,14 @@ const blankPayment = (): LoanRepayment => ({ id: '', amount: 0, paidDate: '', me
 const FundraisingReceiptsPanel: React.FC<{ kind: 'loan' | 'donation'; donors: FundraisingDonor[]; events: TempleEvent[]; campaigns: CampaignSummary[]; onOpenDonor: (donor: FundraisingDonor) => void }> = ({ kind, donors, events, campaigns, onOpenDonor }) => {
   const [records, setRecords] = useState<FundraisingReceipt[]>([]); const [editing, setEditing] = useState<FundraisingReceipt | null>(null);
   const [search, setSearch] = useState(''); const [sort, setSort] = useState<{ field: 'receivedDate' | 'updatedAt'; direction: 'asc' | 'desc' }>({ field: 'receivedDate', direction: 'desc' });
+  const [receivedMonth, setReceivedMonth] = useState('');
+  const [receivedStart, setReceivedStart] = useState('');
+  const [receivedEnd, setReceivedEnd] = useState('');
   const [auditDates, setAuditDates] = useState<FundraisingLastUpdatedMap>({});
   const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false); const [payment, setPayment] = useState(blankPayment());
   const loan = kind === 'loan'; const label = loan ? 'Loan' : 'Donation'; const today = toEasternDateTimeInput(new Date()).slice(0, 10);
+  const dateFilterActive = !loan && Boolean(receivedStart || receivedEnd);
+  const dateFilterInvalid = dateFilterActive && (!receivedStart || !receivedEnd || receivedStart > receivedEnd);
   useEffect(() => subscribeReceipts(kind, setRecords, cause => setError(cause.message)), [kind]);
   useEffect(() => subscribeFundraisingLastUpdated('fundraisingReceipts', setAuditDates, cause => setError(cause.message)), []);
   useEffect(() => { if (!editing) return; const close = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) setEditing(null); }; document.addEventListener('keydown', close); return () => document.removeEventListener('keydown', close); }, [editing, busy]);
@@ -35,7 +41,7 @@ const FundraisingReceiptsPanel: React.FC<{ kind: 'loan' | 'donation'; donors: Fu
     });
   }, [records, campaigns, donors, kind, events]);
   const lastUpdated = (record: FundraisingReceipt) => recordLastUpdated(record.updatedAt, record.createdAt, auditDates[record.id]);
-  const visible = all.filter(record => `${record.reconciliationCode || ''} ${record.donorName} ${eventName(record.eventId)} ${record.notes} ${record.reference} ${record.amount} ${record.receivedDate} ${record.dueDate}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => {
+  const visible = all.filter(record => (!dateFilterActive || (!dateFilterInvalid && !!record.receivedDate && record.receivedDate >= receivedStart && record.receivedDate <= receivedEnd)) && `${record.reconciliationCode || ''} ${record.donorName} ${eventName(record.eventId)} ${record.notes} ${record.reference} ${record.amount} ${record.receivedDate} ${record.dueDate}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => {
     if (sort.field === 'updatedAt') return compareOptionalDates(lastUpdated(a), lastUpdated(b), sort.direction) || a.id.localeCompare(b.id);
     if (!a.receivedDate !== !b.receivedDate) return a.receivedDate ? -1 : 1;
     return (sort.direction === 'asc' ? 1 : -1) * a.receivedDate.localeCompare(b.receivedDate) || a.id.localeCompare(b.id);
@@ -56,6 +62,18 @@ const FundraisingReceiptsPanel: React.FC<{ kind: 'loan' | 'donation'; donors: Fu
     <div className="panel-head"><div><h2>{label}s</h2><p className="muted">{loan ? 'Funds loaned to the Hub; track returns to the lender, in installments or one payment. Principal only—no interest calculation.' : 'One-time donations actually received, with payment and receipt details.'}</p></div><div className="row"><button className="secondary-btn" onClick={exportCsv}>Export CSV</button><button className="primary-btn" onClick={() => open(blankReceipt(kind))}>New {kind}</button></div></div>
     {error && <p className="error-message" role="alert">{error}</p>}{message && <p className="success-message" role="status">{message}</p>}
     <div className="fundraising-pledge-search"><label><span>Search {kind}s</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, event, amount, reference, or comments" /></label><span>{visible.length} records</span></div>
+    {!loan && <section className="pledge-payment-period" aria-label="Donations by received date">
+      <h3>Donations received by date</h3>
+      <div className="pledge-payment-period-controls">
+        <label>Month<input type="month" value={receivedMonth} onChange={event => { const value = event.target.value; setReceivedMonth(value); const range = monthDateRange(value); setReceivedStart(range.start); setReceivedEnd(range.end); }} /></label>
+        <label>Received from<input type="date" value={receivedStart} max={receivedEnd || undefined} onChange={event => { setReceivedMonth(''); setReceivedStart(event.target.value); }} /></label>
+        <label>Received through<input type="date" value={receivedEnd} min={receivedStart || undefined} onChange={event => { setReceivedMonth(''); setReceivedEnd(event.target.value); }} /></label>
+        <button type="button" className="secondary-btn" disabled={!dateFilterActive} onClick={() => { setReceivedMonth(''); setReceivedStart(''); setReceivedEnd(''); }}>Clear dates</button>
+      </div>
+      <p className="muted small">Choose a month or custom date range. Both dates are included, in Eastern Time. Event donations use the event date; other donations use their received date. Filters the list and CSV export together with search. Lifetime totals below are unchanged.</p>
+      {dateFilterInvalid && <p role="alert">Enter both dates, with the end date on or after the start date.</p>}
+      {dateFilterActive && !dateFilterInvalid && <div role="status"><strong>Donations listed in selected period: {money(visible.filter(record => record.status !== 'cancelled').reduce((sum, record) => sum + Math.round(record.amount * 100), 0) / 100)}</strong><p className="small">Verified received: {money(visible.filter(record => record.status !== 'cancelled' && !record.id.startsWith('dashboard:')).reduce((sum, record) => sum + Math.round(record.amount * 100), 0) / 100)} · Awaiting receipt verification: {money(visible.filter(record => record.status !== 'cancelled' && record.id.startsWith('dashboard:')).reduce((sum, record) => sum + Math.round(record.amount * 100), 0) / 100)}</p></div>}
+    </section>}
     <div className="fundraising-report-grid"><div><span>Total {loan ? 'loans' : 'donations'} listed</span><strong>{money(all.filter(record => record.status !== 'cancelled').reduce((sum, record) => sum + record.amount, 0))}</strong><small>Includes unverified dashboard entries</small></div><div><span>Awaiting receipt verification</span><strong>{money(all.filter(record => record.id.startsWith('dashboard:')).reduce((sum, record) => sum + record.amount, 0))}</strong></div><div><span>Verified {loan ? 'principal' : 'donations'} received</span><strong>{money(records.filter(record => record.status !== 'cancelled').reduce((sum, record) => sum + record.amount, 0))}</strong></div>{loan && <><div><span>Returned</span><strong>{money(records.filter(record => record.status !== 'cancelled').reduce((sum, record) => sum + record.repaidAmount, 0))}</strong></div><div><span>Remaining to return</span><strong>{money(records.filter(record => record.status !== 'cancelled').reduce((sum, record) => sum + record.amount - record.repaidAmount, 0))}</strong></div></>}</div>
     <div className="fundraising-receipt-head"><span>Code</span><span>{loan ? 'Lender / event' : 'Donor / event'}</span>{sortButton('receivedDate', 'Received date')}<span>Amount</span><span>{loan ? 'Returned / remaining' : 'Payment / reference'}</span><span>{loan ? 'Return date / terms' : 'Comments'}</span>{sortButton('updatedAt', 'Last updated')}</div>
     <div className="fundraising-receipt-list">{visible.map(record => { const draft = record.id.startsWith('dashboard:'); const updated = lastUpdated(record); return <button key={record.id} onClick={() => open(record)} className={loan && !draft && record.amount > record.repaidAmount && record.dueDate < today ? 'overdue' : ''}><span><strong>{record.reconciliationCode || 'Pending'}</strong></span><span><strong>{record.donorName}</strong><small>{eventName(record.eventId)}</small>{record.status === 'cancelled' && <strong style={{ color: '#b91c1c' }}>Cancelled</strong>}{draft && <small>Dashboard entry · receipt not verified</small>}</span><span>{record.receivedDate || 'Not recorded'}</span><strong>{money(record.amount)}</strong><span>{loan ? draft ? 'Not verified' : `${money(record.repaidAmount)} / ${money(record.amount - record.repaidAmount)}` : `${record.method} · ${record.reference || 'No reference'}`}</span><span>{loan ? `${record.dueDate || 'No date'} · ${record.repaymentMode === 'installments' ? 'Installments' : 'Single return'}` : record.notes || 'No comments'}</span><span>{updated?.toLocaleString() || 'Not available'}</span></button>; })}{!visible.length && <p>No {kind}s found.</p>}</div>
