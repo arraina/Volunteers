@@ -4,7 +4,7 @@ import { allocateReconciliationCode } from './reconciliationCodes';
 import { functions } from '../config/firebase';
 import { httpsCallable } from 'firebase/functions';
 import { firestoreTimestampToDate } from './types';
-import { preservePledgePaymentState } from './pledgeBalance';
+import { pledgeAfterVoid, preservePledgePaymentState } from './pledgeBalance';
 
 export type DonorStatus = 'active' | 'prospect' | 'inactive';
 // Change only the date, preserving financial fields and attributing the correction.
@@ -145,6 +145,8 @@ export interface FundraisingPledgePayment {
   comments: string;
   createdBy: string;
   createdAt: Date | null;
+  voidedAt?: Date | null;
+  voidReason?: string;
 }
 
 const cleanPhone = (value: string) => value.replace(/\D/g, '');
@@ -350,8 +352,25 @@ export function subscribeFundraisingPledgePayments(cb: (payments: FundraisingPle
       receiptNumber: String(data.receiptNumber || ''), designation: String(data.designation || ''),
       reference: String(data.reference || ''), comments: String(data.comments || ''),
       createdBy: String(data.createdBy || ''), createdAt: data.createdAt ? firestoreTimestampToDate(data.createdAt) : null,
+      voidedAt: data.voidedAt ? firestoreTimestampToDate(data.voidedAt) : null, voidReason: String(data.voidReason || ''),
     } as FundraisingPledgePayment;
   }).sort((a, b) => Number(b.receivedAt) - Number(a.receivedAt))), (error) => onError?.(error));
+}
+
+export async function voidFundraisingPledgePayment(paymentId: string, pledgeId: string, reason: string, uid: string) {
+  const pledgeRef = doc(db, 'fundraisingPledges', pledgeId);
+  const paymentRef = doc(db, 'fundraisingPledgePayments', paymentId);
+  return runTransaction(db, async (transaction) => {
+    const pledgeSnapshot = await transaction.get(pledgeRef);
+    const paymentSnapshot = await transaction.get(paymentRef);
+    if (!pledgeSnapshot.exists() || !paymentSnapshot.exists() || paymentSnapshot.data().pledgeId !== pledgeId) throw new Error('This payment no longer exists or belongs to another pledge.');
+    const result = pledgeAfterVoid(pledgeSnapshot.data(), paymentSnapshot.data(), reason);
+    const revisionRef = doc(collection(paymentRef, 'revisions'));
+    transaction.set(revisionRef, { previous: paymentSnapshot.data(), updatedBy: uid, updatedAt: serverTimestamp() });
+    transaction.update(paymentRef, { voidedAt: serverTimestamp(), voidedBy: uid, voidReason: reason.trim(), correctionRevisionId: revisionRef.id, updatedBy: uid, updatedAt: serverTimestamp() });
+    transaction.update(pledgeRef, { ...result, updatedAt: serverTimestamp(), updatedBy: uid });
+    return result;
+  });
 }
 
 export async function recordFundraisingPledgePayment(input: Omit<FundraisingPledgePayment, 'id' | 'createdAt' | 'createdBy'>, uid: string, paymentId?: string) {
@@ -361,6 +380,7 @@ export async function recordFundraisingPledgePayment(input: Omit<FundraisingPled
     const pledgeSnapshot = await transaction.get(pledgeRef);
     const previous = paymentId ? await transaction.get(paymentRef) : null;
     if (paymentId && (!previous?.exists() || previous.data().pledgeId !== input.pledgeId)) throw new Error('This payment no longer exists or belongs to another pledge.');
+    if (previous?.data()?.voidedAt) throw new Error('This payment has been voided and can no longer be edited.');
     if (!Number.isFinite(input.amount) || !Number.isFinite(input.receivedAt.getTime()) || input.receivedAt > new Date()) throw new Error('Enter a valid amount and received date that is not in the future.');
     if (!pledgeSnapshot.exists()) throw new Error('Save the pledge before recording a payment.');
     const pledge = pledgeSnapshot.data();

@@ -1583,7 +1583,7 @@ exports.auditApplicationActivity = onDocumentWrittenWithAuthContext(
         if ((await transaction.get(ref)).exists) return;
         transaction.set(ref, {
           targetPath: `${collectionId}/${documentId}`, targetCollection: collectionId, targetId: documentId, targetLabel: label,
-          action: !before ? 'created' : !after ? 'deleted' : before.status !== 'cancelled' && after.status === 'cancelled' ? 'cancelled' : 'updated',
+          action: !before ? 'created' : !after ? 'deleted' : before.status !== 'cancelled' && after.status === 'cancelled' ? 'cancelled' : !before.voidedAt && after.voidedAt ? 'voided' : 'updated',
           actorId, actorName, actorEmail, authenticatedPrincipal: event.authId || '', attribution: authenticatedUser ? 'authenticated principal' : event.authType === 'api_key' ? 'security-rule-validated user metadata' : 'server/system attribution',
           occurredAt: after ? event.data.after.updateTime : admin.firestore.Timestamp.fromDate(new Date(event.time)),
           recordedAt: admin.firestore.FieldValue.serverTimestamp(), source: event.authType || 'unknown', eventId: event.id,

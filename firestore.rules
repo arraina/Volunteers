@@ -492,8 +492,31 @@ service cloud.firestore {
         && request.resource.data.reference is string
         && request.resource.data.comments is string;
       }
-      allow create: if validPayment() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if validPayment()
+      // Voiding keeps the original entry and removes exactly its amount from the pledge.
+      function validVoid() {
+        let revision = getAfter(/databases/$(database)/documents/fundraisingPledgePayments/$(paymentId)/revisions/$(request.resource.data.correctionRevisionId)).data;
+        let before = get(/databases/$(database)/documents/fundraisingPledges/$(resource.data.pledgeId)).data;
+        let after = getAfter(/databases/$(database)/documents/fundraisingPledges/$(resource.data.pledgeId)).data;
+        return (isOwner() || isDepartmentAdmin('fundraising'))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voidedAt', 'voidedBy', 'voidReason', 'updatedBy', 'updatedAt', 'correctionRevisionId'])
+        && request.resource.data.voidedAt == request.time
+        && request.resource.data.voidedBy == request.auth.uid
+        && request.resource.data.voidReason is string
+        && request.resource.data.voidReason.size() > 0
+        && request.resource.data.voidReason.size() <= 500
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.correctionRevisionId is string
+        && revision.previous == resource.data
+        && revision.updatedAt == request.time
+        && before.status != 'cancelled'
+        && after.paidAmount >= before.paidAmount - resource.data.amount - 0.001
+        && after.paidAmount <= before.paidAmount - resource.data.amount + 0.001;
+      }
+      allow create: if validPayment() && request.resource.data.createdBy == request.auth.uid
+        && !request.resource.data.keys().hasAny(['voidedAt', 'voidedBy', 'voidReason']);
+      allow update: if !('voidedAt' in resource.data) && validVoid();
+      allow update: if !('voidedAt' in resource.data) && validPayment()
         && request.resource.data.pledgeId == resource.data.pledgeId
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt

@@ -11,7 +11,7 @@ export function pledgeReviewFingerprint(pledge: FundraisingPledge, pledges: Fund
     .map(other => other.id).sort();
   return JSON.stringify([pledge.pledgedAmount, pledge.paidAmount, pledge.openBalanceKnown, pledge.openBalanceSource,
     pledge.status, pledge.donorId, pledge.eventId, pledge.purpose, date(pledge.pledgeDate), date(pledge.dueDate), date(pledge.nextPaymentDate), duplicates,
-    payments.filter(payment => payment.pledgeId === pledge.id).map(payment => [payment.id, payment.amount, date(payment.receivedAt), payment.method, payment.status, payment.reference])
+    payments.filter(payment => payment.pledgeId === pledge.id && !payment.voidedAt).map(payment => [payment.id, payment.amount, date(payment.receivedAt), payment.method, payment.status, payment.reference])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0])))]);
 }
 
@@ -23,7 +23,7 @@ export function pledgeReviewReasons(pledge: FundraisingPledge, pledges: Fundrais
   if (pledge.status === 'cancelled') return [];
   const reasons: string[] = [];
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const receipts = payments.filter((payment) => payment.pledgeId === pledge.id);
+  const receipts = payments.filter((payment) => payment.pledgeId === pledge.id && !payment.voidedAt);
   const format = (amount: number) => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   if (!pledge.openBalanceKnown) reasons.push(`Open balance was ${pledge.openBalanceSource === 'blank' ? 'blank' : `recorded as “${pledge.openBalanceSource || 'unknown'}”`} in the source. Confirm the amount already received and the remaining balance.`);
   if (pledge.openBalanceKnown && pledge.paidAmount < pledge.pledgedAmount) {

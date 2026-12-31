@@ -32,8 +32,8 @@ export function buildFundingReport(receipts: FundraisingReceipt[], pledges: Fund
     records.push({ id: pledge.id, type: 'Pledge', name, eventId: pledge.eventId, date, amount: pledge.pledgedAmount, received: balance.paid, returned: 0, remaining: balance.remaining, source: (pledge.id.startsWith('dashboard:') ? 'Dashboard commitment' : 'Tracked pledge') + (balance.sourceNote ? ' · Imported opening balance not supplied; based on Hub paid total' : '') });
     activities.push({ id: pledge.id, date, type: 'Pledge committed', name, eventId: pledge.eventId, amount: pledge.pledgedAmount, reference: '', source: pledge.id.startsWith('dashboard:') ? 'Event dashboard commitment' : 'Tracked pledge' });
   });
-  // Actual receipts remain financial activity even if the commitment is cancelled.
-  payments.forEach(payment => {
+  // Actual receipts remain financial activity even if the commitment is cancelled; voided entries never count.
+  payments.filter(payment => !payment.voidedAt).forEach(payment => {
     const pledge = pledges.find(pledge => pledge.id === payment.pledgeId);
     activities.push({ id: payment.id, date: day(payment.receivedAt), type: 'Pledge payment received', name: pledge ? `${pledge.donorFirstName} ${pledge.donorLastName}`.trim() : 'Unlinked pledge payment', eventId: pledge?.eventId || '', amount: payment.amount, reference: payment.reference, source: 'Recorded pledge payment' });
   });

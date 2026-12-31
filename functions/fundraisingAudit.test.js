@@ -27,3 +27,7 @@ test('lineage retains source record and does not copy tokens', () => {
   assert.deepEqual(lineage({ donorId: 'd', sourceImportKey: 'file:row-2', token: 'private' }), { donorId: 'd', sourceImportKey: 'file:row-2' });
   assert.deepEqual(safeSnapshot('fundraisingShareLinks', { eventId: 'e', tokenHash: 'private', token: 'private' }), { eventId: 'e' });
 });
+test('voided payments stop counting as received', () => {
+  assert.deepEqual(financialValues('fundraisingPledgePayments', { amount: 50 }), { received: 50 });
+  assert.deepEqual(financialValues('fundraisingPledgePayments', { amount: 50, voidedAt: 'now' }), { received: 0 });
+});

@@ -21,7 +21,7 @@ function financialValues(collection, data) {
     activePledged: data.status === 'cancelled' ? 0 : data.pledgedAmount || 0,
     remaining: data.status === 'cancelled' ? 0 : data.openBalanceKnown === false ? null : Math.max(0, (data.pledgedAmount || 0) - (data.paidAmount || 0)),
   };
-  if (collection === 'fundraisingPledgePayments') return { received: data.amount || 0 };
+  if (collection === 'fundraisingPledgePayments') return { received: data.voidedAt ? 0 : data.amount || 0 };
   if (collection === 'fundraisingCampaigns') {
     const result = { target: data.targetAmount || 0, startingAmount: data.startingCurrentAmount || 0, donation: 0, pledge: 0, loan: 0 };
     (data.entries || []).forEach((entry) => { if (['donation', 'pledge', 'loan'].includes(entry.type)) result[entry.type] += Number(entry.amount) || 0; });

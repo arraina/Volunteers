@@ -48,3 +48,9 @@ test('keeps source uncertainty explicit without hiding recorded amounts, includi
   expect(fundingActivityTotals(report.activities).received).toBe(5);
   expect(report.activities.find(item => item.type === 'Pledge committed')?.date).toBe('');
 });
+
+test('voided pledge payments are not counted as money received', () => {
+  const at = new Date('2026-12-14T17:00:00Z');
+  const payments = [{ id: 'kept', pledgeId: 'p', amount: 63500, receivedAt: at }, { id: 'void', pledgeId: 'p', amount: 63500, receivedAt: at, voidedAt: at }] as FundraisingPledgePayment[];
+  expect(fundingActivityTotals(buildFundingReport([], [], payments, [], []).activities).pledgePayments).toBe(63500);
+});
