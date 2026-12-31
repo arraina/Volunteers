@@ -9,6 +9,7 @@ import { comparePledgeDisplayOrder, eventPledgeDate } from '../helpers/pledgeEdi
 import { calculatePledgeTotals } from '../helpers/pledgeTotals';
 import { pledgeBalance } from '../helpers/pledgeBalance';
 import PledgeBalanceFields from '../components/PledgeBalanceFields';
+import PledgePaymentPeriod from '../components/PledgePaymentPeriod';
 import { syncEventPledgeDate } from '../helpers/fundraisingCrm';
 import PledgeFollowUpPanel from '../components/PledgeFollowUpPanel';
 import DepartmentWorkspacePage from './DepartmentWorkspacePage';
@@ -378,6 +379,7 @@ const FundraisingCrm: React.FC<{ events: TempleEvent[]; uid?: string; setError: 
     </section>}
     {view === 'pledges' && <section className="panel"><div className="panel-head"><div><h2>Pledge tracking</h2><p className="muted small">Track the original commitment, payments received, remaining balance, and due date. CSV export includes the records matching your search; clear the search to export all.</p></div><div className="row"><button type="button" className="secondary-btn" disabled={!visiblePledges.length} onClick={exportPledges}>Export pledges CSV</button><button className="primary-btn" onClick={() => setEditingPledge(blankPledge())}>Add pledge</button></div></div>
       <div className="fundraising-pledge-search"><label><span>Smart pledge search</span><input value={pledgeSearch} onChange={(event) => setPledgeSearch(event.target.value)} placeholder="Search donor, event, comments, status, or amount" /></label><span className="muted small">Showing {visiblePledges.length} of {displayedPledges.length} pledge records</span></div>
+      <PledgePaymentPeriod pledges={visiblePledges} payments={pledgePayments} onOpenPledge={pledge => { setCancellationReason(pledge.cancellationReason); setEditingPledge({ ...pledge }); }} />
       <div className="fundraising-report-grid fundraising-pledge-totals"><div><span>Total pledged</span><strong>{pledgeTotals.pledged.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</strong></div><div><span>Recorded paid</span><strong>{pledgeTotals.paid.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</strong></div><div><span>Remaining</span><strong>{pledgeTotals.remaining.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</strong></div></div>
       <p className="muted small">Total pledged = recorded paid + remaining. Remaining includes commitments with missing source balances, less recorded payments. Cancelled pledges are excluded.</p>
       <div className="fundraising-pledge-list-head"><span>Code</span><span>Donor / event</span>{pledgeSortButton('pledgeDate', 'Pledge date')}<span>Pledged</span><span>Paid</span><span>Remaining</span><span>Due / status</span>{pledgeSortButton('updatedAt', 'Last updated')}</div>
